@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, offices, domainChecks, InsertOffice, InsertDomainCheck } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,55 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// Office management queries
+export async function createOffice(office: InsertOffice) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  const result = await db.insert(offices).values(office);
+  return result;
+}
+
+export async function getOfficeByDomain(domain: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const result = await db.select().from(offices).where(eq(offices.domain, domain)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function getOfficesByUserId(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return await db.select().from(offices).where(eq(offices.userId, userId)).orderBy(desc(offices.createdAt));
+}
+
+export async function updateOffice(id: number, updates: Partial<InsertOffice>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  await db.update(offices).set(updates).where(eq(offices.id, id));
+}
+
+// Domain check queries
+export async function saveDomainCheck(check: InsertDomainCheck) {
+  const db = await getDb();
+  if (!db) return;
+
+  await db.insert(domainChecks).values(check);
+}
+
+export async function getRecentDomainCheck(domain: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+
+  const result = await db
+    .select()
+    .from(domainChecks)
+    .where(eq(domainChecks.domain, domain))
+    .orderBy(desc(domainChecks.checkedAt))
+    .limit(1);
+
+  return result.length > 0 ? result[0] : undefined;
+}
